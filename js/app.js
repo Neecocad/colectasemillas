@@ -4,6 +4,7 @@
 import * as DB from './db.js';
 import { latLonToUTM, HUSO_TEXTO } from './utm.js';
 import { Combobox } from './combobox.js';
+import * as GEO from './cuencas.js';
 import * as XP from './export.js';
 import * as SYNC from './sync.js';
 import {
@@ -11,7 +12,7 @@ import {
   MOMENTOS_COLECTA, ORIGENES_SEMILLA, ESPECIES, CUENCAS, TERRITORIO,
 } from './catalog.js';
 
-const VERSION = 'v10';
+const VERSION = 'v11';
 
 const $ = (id) => document.getElementById(id);
 const form = $('form-colecta');
@@ -132,12 +133,73 @@ function setupTerritorio() {
 }
 
 function actualizarTerritorio() {
+  if (modoUbicacion !== 'manual') return; // llenados por el GPS: no se eligen
   const hayRegion = !!cbRegion.valor;
   const hayProvincia = hayRegion && !!cbProvincia.valor;
   cbProvincia.habilitar(hayRegion);
   cbComuna.habilitar(hayProvincia);
   $('f-provincia').placeholder = hayRegion ? 'Escribe para buscar…' : 'Primero elige la región';
   $('f-comuna').placeholder = hayProvincia ? 'Escribe para buscar…' : 'Primero elige la provincia';
+}
+
+// ---------- Ubicación: cuenca, región, provincia y comuna ----------
+// Se llenan solas con el punto GPS, según el mapa de cuencas (js/cuencas.js).
+// Modos:
+//   'pendiente' → todavía no se toma el punto: campos vacíos y bloqueados.
+//   'gps'       → llenados por el mapa: bloqueados (son datos de terreno).
+//   'manual'    → el punto cayó fuera del mapa: se eligen a mano en las listas.
+//   'bloqueado' → corrección de una colecta guardada: se conservan tal cual.
+let modoUbicacion = 'pendiente';
+
+function fijarModoUbicacion(modo, aviso = '') {
+  modoUbicacion = modo;
+  const manual = modo === 'manual';
+  const cbs = [cbCuenca, cbRegion, cbProvincia, cbComuna];
+  cbs.forEach((cb) => {
+    cb.cerrar();
+    cb.input.readOnly = !manual;
+    cb.input.disabled = false;
+    cb.input.closest('.combo').classList.toggle('auto', !manual);
+    cb.input.placeholder = manual ? 'Escribe para buscar…' : (modo === 'pendiente' ? 'Se completa al tomar el punto' : '');
+  });
+  campo('cuenca_otro').readOnly = modo === 'bloqueado';
+  const info = $('ubic-info');
+  info.classList.toggle('warn', manual);
+  info.textContent = aviso || {
+    pendiente: 'Cuenca, región, provincia y comuna se completan solas al tomar el punto.',
+    gps: 'Completado según el mapa de cuencas.',
+    manual: 'El punto no cae en ninguna cuenca del mapa: elige la cuenca y la comuna a mano.',
+    bloqueado: 'Tomados en terreno con el punto de la muestra.',
+  }[modo];
+  if (manual) actualizarTerritorio();
+}
+
+// Llena cuenca y territorio con el resultado del mapa (o pasa a modo manual).
+async function ubicarPunto() {
+  let r = null, error = '';
+  try {
+    r = await GEO.ubicar(punto.lat, punto.lon);
+  } catch (err) {
+    error = err.message;
+  }
+  [cbCuenca, cbRegion, cbProvincia, cbComuna].forEach((cb) => cb.fijar(''));
+  campo('cuenca_otro').value = '';
+  toggleCuencaOtro();
+  if (r) {
+    cbCuenca.fijar(r.cuenca);
+    cbRegion.fijar(r.region);
+    cbProvincia.fijar(r.provincia);
+    cbComuna.fijar(r.comuna);
+    punto.ubicacion = r.modo === 'dentro' ? 'mapa' : `mapa (a ${r.distancia} m del límite)`;
+    fijarModoUbicacion('gps', r.modo === 'dentro' ? '' :
+      `Completado según el mapa de cuencas (el punto quedó a ${r.distancia} m del límite más cercano).`);
+  } else {
+    punto.ubicacion = 'manual';
+    fijarModoUbicacion('manual', error ? `No se pudo usar el mapa de cuencas (${error}): elige la cuenca y la comuna a mano.` : '');
+    toast('El punto no cae en ninguna cuenca del mapa: elígela a mano', 4500);
+  }
+  form.querySelectorAll('[data-f="cuenca"],[data-f="region"],[data-f="provincia"],[data-f="comuna"]')
+    .forEach((el) => el.classList.remove('invalido'));
 }
 
 let toggleFaenaOtro;
@@ -193,8 +255,9 @@ async function tomarPunto() {
     campo('utm_norte').classList.remove('invalido');
     $('gps-info').textContent = `UTM ${utm.huso} (WGS84) · precisión ±${punto.precision_m} m`;
     btn.textContent = '📍 Volver a tomar el punto';
-    toast('Punto de la muestra registrado');
-    // Si ya había foto, se vuelve a etiquetar con las coordenadas nuevas.
+    await ubicarPunto();
+    if (modoUbicacion === 'gps') toast(`Punto registrado · ${cbCuenca.valor} · ${cbComuna.valor}`, 3500);
+    // Si ya había foto, se vuelve a etiquetar con las coordenadas y la ubicación nuevas.
     if (foto) await etiquetarFoto();
     return true;
   } catch (err) {
@@ -444,6 +507,7 @@ async function guardar(e) {
     latitud: punto.lat,
     longitud: punto.lon,
     precision_m: punto.precision_m,
+    ubicacion_origen: punto.ubicacion || '',
     semillas_de: campo('semillas_de').value,
     cantidad_gramos: Number(campo('cantidad_gramos').value),
     comentarios: campo('comentarios').value.trim(),
@@ -528,7 +592,7 @@ async function editar(reg) {
   cbProvincia.fijar(reg.provincia);
   cbComuna.fijar(reg.comuna);
   actualizarTerritorio();
-  punto = { huso: reg.huso, este: reg.utm_este, norte: reg.utm_norte, lat: reg.latitud, lon: reg.longitud, precision_m: reg.precision_m };
+  punto = { huso: reg.huso, este: reg.utm_este, norte: reg.utm_norte, lat: reg.latitud, lon: reg.longitud, precision_m: reg.precision_m, ubicacion: reg.ubicacion_origen || '' };
   campo('utm_este').value = reg.utm_este;
   campo('utm_norte').value = reg.utm_norte;
   $('gps-info').textContent = `UTM ${reg.huso} (WGS84) · precisión ±${reg.precision_m} m`;
@@ -545,6 +609,7 @@ async function editar(reg) {
   prev.querySelector('img').src = reg.foto;
   prev.classList.remove('hidden');
   bloquearFotoYPunto(true);
+  fijarModoUbicacion('bloqueado');
   campo('semillas_de').value = reg.semillas_de;
   campo('cantidad_gramos').value = reg.cantidad_gramos;
   campo('comentarios').value = reg.comentarios || '';
@@ -575,9 +640,9 @@ function formularioConDatos() {
 }
 
 // ---------- Datos de la salida (se repiten entre colectas del mismo día) ----------
-// Al guardar, se recuerdan fecha, recolector, faena, cuenca y región/provincia/
-// comuna en el almacenamiento del navegador (localStorage), junto con el día en
-// que se guardaron. Se vuelven a poner en el formulario solo si ese día es hoy:
+// Al guardar, se recuerdan fecha, recolector y faena en el almacenamiento del
+// navegador (localStorage), junto con el día en que se guardaron. La cuenca y la
+// comuna ya no se recuerdan: las pone el punto GPS de cada colecta. Se vuelven a poner en el formulario solo si ese día es hoy:
 // al día siguiente el formulario parte en blanco.
 const CLAVE_SALIDA = 'colecta-semillas:salida';
 
@@ -586,8 +651,6 @@ function datosSalida() {
     fecha: campo('fecha').value,
     recolector: cbRecolector.valor, recolector_otro: campo('recolector_otro').value,
     faena: campo('faena').value, faena_otro: campo('faena_otro').value,
-    cuenca: cbCuenca.valor, cuenca_otro: campo('cuenca_otro').value,
-    region: cbRegion.valor, provincia: cbProvincia.valor, comuna: cbComuna.valor,
   };
 }
 
@@ -638,17 +701,12 @@ function limpiar() {
     campo('recolector_otro').value = salida.recolector_otro;
     campo('faena').value = salida.faena;
     campo('faena_otro').value = salida.faena_otro;
-    cbCuenca.fijar(salida.cuenca);
-    campo('cuenca_otro').value = salida.cuenca_otro;
-    cbRegion.fijar(salida.region);
-    cbProvincia.fijar(salida.provincia);
-    cbComuna.fijar(salida.comuna);
   }
   form.querySelectorAll('[data-otro]').forEach((w) => {
     const input = w.querySelector('input');
     w.classList.toggle('hidden', !input.value);
   });
-  actualizarTerritorio();
+  fijarModoUbicacion('pendiente');
 }
 
 // ---------- Lista de colectas ----------
@@ -832,6 +890,7 @@ function init() {
   setupTabs();
   setupNetwork();
   setupSync();
+  GEO.cargar().catch(() => { /* se reintenta al tomar el punto */ });
   limpiar();
   refrescarLista();
 }

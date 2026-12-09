@@ -21,13 +21,18 @@ terreno, sin señal, en celulares. Sigue la estructura de
 - Los "Otro" de recolector y faena se guardan en **mayúsculas**.
 - La nómina de Biocys **nunca** se sube al repo (datos personales): solo los
   nombres, vía `tools/generar_recolectores.py`.
-- Fecha, recolector, faena, cuenca y territorio se reponen tras guardar **solo
-  el mismo día** (localStorage con la fecha).
+- Fecha, recolector y faena se reponen tras guardar **solo el mismo día**
+  (localStorage con la fecha). Cuenca y territorio NO: los pone el punto GPS.
+- **Cuenca, región, provincia y comuna salen del punto GPS** (mismo botón «Tomar
+  punto», `js/cuencas.js` + `js/cuencas-poligonos.json` generado desde el KMZ con
+  `tools/generar_cuencas.py`), en solo lectura. Si el punto cae a más de 200 m
+  de todo polígono → se eligen a mano. En edición quedan bloqueados.
 - **Orden de columnas** = el de `COLUMNAS` en `js/catalog.js` (Nombre científico
   antes que Nombre común).
 - **Científico → común** siempre se autocompleta; **común → científico** solo si
   el nombre común es único (hay nombres comunes compartidos por varias especies).
-- Listas encadenadas Región → Provincia → Comuna desde `datos/Regiones_provincias_comunas.xlsx`.
+- Listas encadenadas Región → Provincia → Comuna desde `datos/Regiones_provincias_comunas.xlsx`
+  + comunas del mapa de cuencas (solo se usan en el modo manual).
 - La etiqueta de la foto va **dibujada sobre los píxeles** (Canvas), no en EXIF:
   «Colecta de semillas», especie (nombre científico), fecha, coordenadas,
   cuenca, provincia y comuna. Se guarda la imagen original sin etiqueta

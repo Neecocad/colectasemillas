@@ -76,29 +76,10 @@
         </fieldset>
 
         <fieldset>
-          <legend>Ubicación</legend>
-          <label for="f-cuenca">Cuenca</label>
-          <input type="text" id="f-cuenca" data-f="cuenca" data-nombre="Cuenca" placeholder="Escribe para buscar…" />
-          <div class="hidden" data-otro="cuenca">
-            <label for="f-cuenca-otro">Nombre de la cuenca</label>
-            <input type="text" id="f-cuenca-otro" data-f="cuenca_otro" data-nombre="Cuenca (otra)" />
-          </div>
-
-          <label for="f-region">Región</label>
-          <input type="text" id="f-region" data-f="region" data-nombre="Región" placeholder="Escribe para buscar…" />
-
-          <label for="f-provincia">Provincia</label>
-          <input type="text" id="f-provincia" data-f="provincia" data-nombre="Provincia" placeholder="Primero elige la región" disabled />
-
-          <label for="f-comuna">Comuna</label>
-          <input type="text" id="f-comuna" data-f="comuna" data-nombre="Comuna" placeholder="Primero elige la provincia" disabled />
-        </fieldset>
-
-        <fieldset>
-          <legend>Punto de la muestra</legend>
+          <legend>Punto y ubicación de la muestra</legend>
           <button type="button" class="btn-gps" id="btn-punto">📍 Tomar punto de la muestra</button>
           <p class="hint" id="gps-info">Coordenadas UTM huso 19 Sur (WGS84).</p>
-          <p class="hint aviso-bloqueo hidden" id="aviso-punto-edicion">🔒 En una corrección el punto se conserva tal como se tomó en terreno.</p>
+          <p class="hint aviso-bloqueo hidden" id="aviso-punto-edicion">🔒 En una corrección el punto, la cuenca y la comuna se conservan tal como se tomaron en terreno.</p>
           <div class="grid-2">
             <div>
               <label for="f-este">Coordenada Este</label>
@@ -109,6 +90,23 @@
               <input type="text" id="f-norte" data-f="utm_norte" data-nombre="Coordenada Norte (toma el punto)" readonly />
             </div>
           </div>
+
+          <p class="hint" id="ubic-info">Cuenca, región, provincia y comuna se completan solas al tomar el punto.</p>
+          <label for="f-cuenca">Cuenca</label>
+          <input type="text" id="f-cuenca" data-f="cuenca" data-nombre="Cuenca" />
+          <div class="hidden" data-otro="cuenca">
+            <label for="f-cuenca-otro">Nombre de la cuenca</label>
+            <input type="text" id="f-cuenca-otro" data-f="cuenca_otro" data-nombre="Cuenca (otra)" />
+          </div>
+
+          <label for="f-region">Región</label>
+          <input type="text" id="f-region" data-f="region" data-nombre="Región" />
+
+          <label for="f-provincia">Provincia</label>
+          <input type="text" id="f-provincia" data-f="provincia" data-nombre="Provincia" />
+
+          <label for="f-comuna">Comuna</label>
+          <input type="text" id="f-comuna" data-f="comuna" data-nombre="Comuna" />
         </fieldset>
 
         <fieldset>

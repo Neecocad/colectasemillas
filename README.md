@@ -116,8 +116,8 @@ con cada sincronización sin correr nada.
 | 7 | Estado identificación | Especie confirmada / pendiente / no identificada |
 | 8 | Momento de colecta | Temprano / Óptimo / Tardío |
 | 9 | Fotografía del individuo | Cámara o galería; se etiqueta sola. En la planilla va el nombre del archivo |
-| 10 | Cuenca | Lista con búsqueda (30 cuencas) + "Otro (especificar)" con texto libre |
-| 11–13 | Región / Provincia / Comuna | Listas encadenadas: cada una muestra solo lo que corresponde a la anterior |
+| 10 | Cuenca | **Automática** con el punto GPS (mapa de cuencas). A mano solo si el punto cae fuera del mapa |
+| 11–13 | Región / Provincia / Comuna | **Automáticas** con el punto GPS. A mano (listas encadenadas) solo si cae fuera del mapa |
 | 14–15 | Coordenada Este / Norte | Botón **📍 Tomar punto de la muestra** (UTM 19S, WGS84) |
 | 16 | Semillas colectadas de | Planta / Suelo / Ambas |
 | 17 | Cantidad colectada (gramos) | Número mayor que 0 |
@@ -129,8 +129,8 @@ botón Guardar.
 
 ### Datos que se repiten en la misma salida
 
-Al guardar una colecta, la app recuerda fecha, recolector, faena, cuenca y
-región/provincia/comuna, y los deja puestos para la siguiente colecta **solo si
+Al guardar una colecta, la app recuerda fecha, recolector y faena (la cuenca y la
+comuna ya no: las pone el punto GPS de cada colecta), y los deja puestos para la siguiente colecta **solo si
 es el mismo día** (también si se cierra y se vuelve a abrir la app ese día). Al
 día siguiente el formulario parte en blanco. El botón **Limpiar** borra todo,
 incluidos esos datos recordados.
@@ -155,6 +155,30 @@ escribe algo que no está, el campo se vacía al salir.
 Al tocar el campo, la lista se abre completa sin necesidad de escribir. Se
 recorre deslizando el dedo hacia arriba o hacia abajo, y se elige tocando una
 opción. Deslizar no elige nada: solo un toque completo selecciona.
+
+### Cuenca y comuna automáticas (mapa de cuencas)
+
+El botón **📍 Tomar punto de la muestra** llena, con una sola lectura del GPS,
+las coordenadas **y** la cuenca, la región, la provincia y la comuna. Usa el mapa
+`datos/Cuencas_y_Comunas_Colecta_Semilla.kmz` (un polígono por cada trozo
+"cuenca × comuna"), convertido por `tools/generar_cuencas.py` en
+`js/cuencas-poligonos.json` (unos 600 KB). Ese archivo queda guardado en el
+celular, así que funciona sin señal.
+
+- Los cuatro campos quedan en **solo lectura**: son datos de terreno.
+- Si el punto cae en una rendija entre dos polígonos (la simplificación de los
+  límites deja algunas de pocos metros), se toma el más cercano, si está a menos
+  de **200 m**.
+- Si cae más lejos de todo el mapa (mar, islas, fuera de la zona), aparece un
+  aviso y se eligen **a mano** en las listas, como antes.
+- Al **corregir** una colecta (✏️), cuenca y comuna quedan bloqueadas junto con el
+  punto.
+- Cada colecta guarda en el celular de dónde salió su ubicación
+  (`ubicacion_origen`: "mapa", "mapa (a N m del límite)" o "manual").
+- El mapa trae comunas que no estaban en la lista (Antofagasta y Taltal; Hualañé,
+  Rauco, Romeral, Teno y Vichuquén, del Maule). Se agregan solas al correr
+  `tools/generar_catalogos.py`.
+- Verificado contra el KMZ original con 63 puntos al azar: todos coinciden.
 
 ### Fotografía
 
@@ -211,6 +235,8 @@ datos/                    · planillas fuente de las listas
 tools/generar_catalogos.py · regenera js/catalogos-datos.js desde datos/
 tools/generar_recolectores.py · regenera js/recolectores-datos.js desde la nómina
 tools/generar_metas.py    · copia las metas de datos/ al script (solo para crear la hoja Metas)
+tools/generar_cuencas.py  · convierte el KMZ de cuencas en js/cuencas-poligonos.json
+js/cuencas.js             · ubica el punto GPS en su cuenca y comuna (sin internet)
 ```
 
 ## Cambiar las listas

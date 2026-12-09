@@ -14,6 +14,9 @@ Lee:
       las metas, para que siempre se pueda registrar.
   - datos/Regiones_provincias_comunas.xlsx
       columnas A/B/C desde la fila 7 -> región, provincia, comuna
+  - js/cuencas-poligonos.json (de tools/generar_cuencas.py): las comunas del
+      mapa de cuencas que no estén en la planilla anterior se agregan (p. ej.
+      Antofagasta y Taltal, o comunas del Maule por donde pasan las cuencas).
 
 El resto de los catálogos (faena, hábito, estado, momento, etc.) son listas
 cortas y viven escritas a mano en js/catalog.js.
@@ -31,6 +34,10 @@ RAIZ = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 FICHA = os.path.join(RAIZ, 'datos', 'Modificaciones_ficha_colecta-listas_desplegables.xlsx')
 TERRITORIO = os.path.join(RAIZ, 'datos', 'Regiones_provincias_comunas.xlsx')
 METAS = os.path.join(RAIZ, 'datos', 'Metas_kilos_por_especie.xlsx')
+POLIGONOS = os.path.join(RAIZ, 'js', 'cuencas-poligonos.json')
+# Orden de norte a sur, para mostrar las regiones en la lista.
+ORDEN_REGIONES = ['Arica y Parinacota', 'Tarapacá', 'Antofagasta', 'Atacama', 'Coquimbo', 'Valparaíso',
+                  'Metropolitana de Santiago', "Libertador General Bernardo O'Higgins", 'Maule', 'Ñuble', 'Biobío']
 CORRECCIONES = os.path.join(RAIZ, 'datos', 'correcciones_especies.json')
 SALIDA = os.path.join(RAIZ, 'js', 'catalogos-datos.js')
 
@@ -102,10 +109,21 @@ def territorio(ws):
         if not region:
             continue
         arbol.setdefault(region, {}).setdefault(provincia, []).append(comuna)
+    # Comunas del mapa de cuencas que no están en la planilla.
+    if os.path.exists(POLIGONOS):
+        for z in json.load(open(POLIGONOS, encoding='utf-8'))['zonas']:
+            region, provincia, comuna = z[1], z[2], z[3]
+            lista = arbol.setdefault(region, {}).setdefault(provincia, [])
+            if comuna not in lista:
+                lista.append(comuna)
+                print(f'  comuna agregada desde el mapa de cuencas: {comuna} ({provincia}, {region})')
     for provincias in arbol.values():
         for p in provincias:
             provincias[p].sort()
-    return arbol
+        for p in sorted(provincias):
+            provincias[p] = provincias.pop(p)
+    orden = {r: i for i, r in enumerate(ORDEN_REGIONES)}
+    return dict(sorted(arbol.items(), key=lambda kv: orden.get(kv[0], 99)))
 
 
 def lineas(items):
@@ -126,7 +144,7 @@ def main():
         f.write('// [nombre científico, nombre común], ordenado por nombre científico.\n')
         f.write('export const ESPECIES = [\n' + lineas(datos['ESPECIES']) + '];\n\n')
         f.write('export const CUENCAS = [\n' + lineas(datos['CUENCAS']) + '];\n\n')
-        f.write('// { región: { provincia: [comunas] } }: regiones y provincias en el orden de la planilla, comunas en orden alfabético.\n')
+        f.write('// { región: { provincia: [comunas] } }: regiones de norte a sur, provincias y comunas en orden alfabético.\n')
         f.write('export const TERRITORIO = ' + json.dumps(datos['TERRITORIO'], ensure_ascii=False, indent=1) + ';\n')
     print(f"{len(datos['ESPECIES'])} especies, {len(datos['CUENCAS'])} cuencas, "
           f"{len(datos['TERRITORIO'])} regiones -> {os.path.relpath(SALIDA, RAIZ)}")

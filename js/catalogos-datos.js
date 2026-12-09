@@ -457,8 +457,14 @@ export const CUENCAS = [
   "Costera Rapel-E.Nilahue (061)",
 ];
 
-// { región: { provincia: [comunas] } }: regiones y provincias en el orden de la planilla, comunas en orden alfabético.
+// { región: { provincia: [comunas] } }: regiones de norte a sur, provincias y comunas en orden alfabético.
 export const TERRITORIO = {
+ "Antofagasta": {
+  "Antofagasta": [
+   "Antofagasta",
+   "Taltal"
+  ]
+ },
  "Atacama": {
   "Chañaral": [
    "Chañaral",
@@ -660,6 +666,15 @@ export const TERRITORIO = {
    "Pumanque",
    "San Fernando",
    "Santa Cruz"
+  ]
+ },
+ "Maule": {
+  "Curicó": [
+   "Hualañé",
+   "Rauco",
+   "Romeral",
+   "Teno",
+   "Vichuquén"
   ]
  }
 };

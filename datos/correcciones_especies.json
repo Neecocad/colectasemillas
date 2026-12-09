@@ -3,7 +3,5 @@
   "renombrar": {
     "Prosopis chilensis": "Neltuma chilensis"
   },
-  "metas": [
-    { "nombre_comun": "Tebo", "de": "Caesalpinia spinosa", "a": "Retanilla trinervia" }
-  ]
+  "metas": []
 }

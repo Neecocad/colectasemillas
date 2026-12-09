@@ -5,8 +5,13 @@ Uso (desde la raíz del repositorio):
 
 Lee:
   - datos/Modificaciones_ficha_colecta-listas_desplegables.xlsx
-      columna D (Nombre común) + E (Nombre científico) -> pares de especies
-      columna J -> cuencas
+      columnas "Nombre común" + "Nombre científico" -> pares de especies
+      columna "Cuenca" -> cuencas
+      (las columnas se buscan por su título en la fila 1, así que pueden cambiar
+      de posición; p. ej. al agregar la columna "Nombre anterior")
+  - datos/Metas_kilos_por_especie.xlsx (hoja Resumen): toda especie con meta que
+      no esté en la planilla de listas se agrega a la app con su nombre común de
+      las metas, para que siempre se pueda registrar.
   - datos/Regiones_provincias_comunas.xlsx
       columnas A/B/C desde la fila 7 -> región, provincia, comuna
 
@@ -25,6 +30,7 @@ import openpyxl
 RAIZ = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 FICHA = os.path.join(RAIZ, 'datos', 'Modificaciones_ficha_colecta-listas_desplegables.xlsx')
 TERRITORIO = os.path.join(RAIZ, 'datos', 'Regiones_provincias_comunas.xlsx')
+METAS = os.path.join(RAIZ, 'datos', 'Metas_kilos_por_especie.xlsx')
 CORRECCIONES = os.path.join(RAIZ, 'datos', 'correcciones_especies.json')
 SALIDA = os.path.join(RAIZ, 'js', 'catalogos-datos.js')
 
@@ -34,27 +40,59 @@ def limpio(v):
     return ' '.join(str(v).split()) if v is not None else ''
 
 
+def cientifico_limpio(v):
+    # Además quita un punto final suelto ("Trichocereus coquimbanus." -> sin punto).
+    return limpio(v).rstrip('.').strip()
+
+
+def columna(ws, *inicios):
+    # Número de columna cuyo título (fila 1) empieza con alguno de los textos dados.
+    for c in range(1, ws.max_column + 1):
+        t = limpio(ws.cell(1, c).value).lower()
+        if any(t.startswith(i) for i in inicios):
+            return c
+    sys.exit(f'No encontré la columna {inicios[0]!r} en la fila 1 de la planilla de listas')
+
+
 def especies(ws):
     # Nombres científicos actualizados (p. ej. Prosopis chilensis -> Neltuma chilensis).
     renombrar = json.load(open(CORRECCIONES, encoding='utf-8')).get('renombrar', {})
-    pares, vistos = [], set()
+    c_comun, c_cient = columna(ws, 'nombre común', 'nombre comun'), columna(ws, 'nombre cient')
+    pares = {}  # científico -> nombre común
     for fila in range(2, ws.max_row + 1):
-        comun = limpio(ws.cell(fila, 4).value)
-        cientifico = limpio(ws.cell(fila, 5).value)
+        comun = limpio(ws.cell(fila, c_comun).value)
+        cientifico = cientifico_limpio(ws.cell(fila, c_cient).value)
         cientifico = renombrar.get(cientifico, cientifico)
         if not comun and not cientifico:
             continue
         if not comun or not cientifico:
             sys.exit(f'Fila {fila}: especie incompleta (común={comun!r}, científico={cientifico!r})')
-        if cientifico in vistos:
-            sys.exit(f'Fila {fila}: nombre científico repetido: {cientifico}')
-        vistos.add(cientifico)
-        pares.append([cientifico, comun])
-    return sorted(pares, key=lambda p: p[0].lower())
+        if cientifico in pares:
+            # Misma especie dos veces (p. ej. tras un cambio de nombre): una sola
+            # fila, con los nombres comunes de ambas.
+            if comun.lower() not in pares[cientifico].lower():
+                pares[cientifico] += ', ' + comun
+            print(f'  aviso: fila {fila}: {cientifico} estaba repetido; se unieron sus nombres comunes')
+            continue
+        pares[cientifico] = comun
+
+    # Especies con meta que faltan en la planilla de listas.
+    metas = next(w for w in openpyxl.load_workbook(METAS, data_only=True).worksheets
+                 if w.title.strip().lower() == 'resumen')
+    en_app = {c.lower() for c in pares}
+    for r in metas.iter_rows(min_row=2, values_only=True):
+        comun, cientifico = limpio(r[0]), cientifico_limpio(r[1])
+        cientifico = renombrar.get(cientifico, cientifico)
+        if cientifico and cientifico.lower() not in en_app and cientifico.lower() != 'sin identificar':
+            pares[cientifico] = comun or cientifico
+            en_app.add(cientifico.lower())
+            print(f'  agregada desde las metas: {cientifico} ({comun})')
+    return sorted(([c, n] for c, n in pares.items()), key=lambda p: p[0].lower())
 
 
 def cuencas(ws):
-    return [limpio(ws.cell(f, 10).value) for f in range(2, ws.max_row + 1) if ws.cell(f, 10).value]
+    c = columna(ws, 'cuenca')
+    return [limpio(ws.cell(f, c).value) for f in range(2, ws.max_row + 1) if ws.cell(f, c).value]
 
 
 def territorio(ws):

@@ -216,8 +216,11 @@ tools/generar_metas.py    · copia las metas de datos/ al script (solo para crea
 ## Cambiar las listas
 
 - **Especies, cuencas, regiones/provincias/comunas:** reemplazar la planilla en
-  `datos/` (mismo nombre y mismas columnas) y correr
-  `python3 tools/generar_catalogos.py` (necesita `pip install openpyxl`).
+  `datos/` (mismo nombre) y correr `python3 tools/generar_catalogos.py` y después
+  `python3 tools/generar_metas.py` (necesitan `pip install openpyxl`). Las
+  columnas se buscan por su título, así que pueden cambiar de lugar. Toda especie
+  que tenga meta en el documento de metas y no esté en la planilla de listas se
+  agrega sola a la app, con su nombre común de las metas.
 - **Recolectores:** se generan desde la nómina mensual de Biocys con
   `python3 tools/generar_recolectores.py "ruta/a/la/nomina.xlsx"`. La nómina
   **no se guarda en el repositorio** porque trae RUT, fechas de nacimiento,

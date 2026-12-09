@@ -41,7 +41,7 @@ def main():
     puntuales = {(c['nombre_comun'].lower(), c['de'].lower()): c['a'] for c in corr.get('metas', [])}
     filas, corregidas = [], {}
     for r in hoja.iter_rows(min_row=2, values_only=True):
-        comun, cientifico, kilos = (limpio(r[0]), limpio(r[1]), r[2])
+        comun, cientifico, kilos = (limpio(r[0]), limpio(r[1]).rstrip('.').strip(), r[2])
         if not cientifico and not comun:
             continue
         nuevo = puntuales.get((comun.lower(), cientifico.lower()), renombrar.get(cientifico, cientifico))

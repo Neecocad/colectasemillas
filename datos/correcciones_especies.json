@@ -1,0 +1,9 @@
+{
+  "_explicacion": "Correcciones de nombres científicos que se aplican al generar las listas de la app (tools/generar_catalogos.py) y las metas (tools/generar_metas.py), sin modificar las planillas originales de datos/. 'renombrar' cambia un nombre científico en ambas; 'metas' corrige filas puntuales de la planilla de metas.",
+  "renombrar": {
+    "Prosopis chilensis": "Neltuma chilensis"
+  },
+  "metas": [
+    { "nombre_comun": "Tebo", "de": "Caesalpinia spinosa", "a": "Retanilla trinervia" }
+  ]
+}

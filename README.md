@@ -74,14 +74,20 @@ El script crea y mantiene dos hojas más en **BD_Colectasemillas**. Las dos se
 calculan solas con fórmulas a partir de la hoja Colectas, así que se actualizan
 con cada sincronización sin correr nada.
 
-- **Metas:** una fila por especie con su meta en kilos. Se carga la primera vez
-  desde `datos/Metas_kilos_por_especie.xlsx` (hoja *Resumen*, "proporción de
-  plantas a kilos de semillas") y desde ahí **se edita directo en la hoja**.
-  Columnas A a D (especie, nombre común, meta, origen): las escribe el equipo.
-  Columnas E a I (colectado, avance, falta, n° de colectas, estado): son
-  fórmulas, no se escriben. Si llega una colecta de una especie que no está, se
-  agrega sola **sin meta** ("Sin meta (con colectas)"). La columna Observación
-  marca los casos a revisar de la planilla original.
+- **Metas:** una fila por especie con su meta en kilos, tomada del documento
+  "proporción de plantas a kilos de semillas" (hoja *Resumen*, copiado en
+  `datos/Metas_kilos_por_especie.xlsx`). **Las metas no se escriben a mano**: el
+  equipo solo registra los gramos colectados. Si el documento cambia, se
+  reemplaza en `datos/`, se corre `python3 tools/generar_metas.py`, se pega el
+  script y se usa el menú **Colecta de semillas → Actualizar metas desde el
+  documento**. Columnas E a I (colectado, avance, falta, n° de colectas, estado)
+  son fórmulas. Si llega una colecta de una especie que no está en el documento,
+  se agrega sola **sin meta**. La columna Observación marca los casos a revisar.
+- **Correcciones de nombres:** `datos/correcciones_especies.json` corrige nombres
+  científicos sin tocar las planillas originales (por ejemplo, Algarrobo =
+  *Neltuma chilensis*, Tebo = *Retanilla trinervia*). Se aplica tanto a la lista
+  de especies de la app como a las metas, para que ambas coincidan: las metas se
+  cruzan con las colectas por nombre científico.
 - **Dashboard:** indicadores (colectas, kilos, días de colecta, jornadas
   persona-día, especies, comunas, meta total y avance de las metas), dos
   gráficos (días por mes y un mapa de puntos con las coordenadas UTM) y tablas

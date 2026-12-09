@@ -25,6 +25,7 @@ import openpyxl
 RAIZ = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 FICHA = os.path.join(RAIZ, 'datos', 'Modificaciones_ficha_colecta-listas_desplegables.xlsx')
 TERRITORIO = os.path.join(RAIZ, 'datos', 'Regiones_provincias_comunas.xlsx')
+CORRECCIONES = os.path.join(RAIZ, 'datos', 'correcciones_especies.json')
 SALIDA = os.path.join(RAIZ, 'js', 'catalogos-datos.js')
 
 
@@ -34,10 +35,13 @@ def limpio(v):
 
 
 def especies(ws):
+    # Nombres científicos actualizados (p. ej. Prosopis chilensis -> Neltuma chilensis).
+    renombrar = json.load(open(CORRECCIONES, encoding='utf-8')).get('renombrar', {})
     pares, vistos = [], set()
     for fila in range(2, ws.max_row + 1):
         comun = limpio(ws.cell(fila, 4).value)
         cientifico = limpio(ws.cell(fila, 5).value)
+        cientifico = renombrar.get(cientifico, cientifico)
         if not comun and not cientifico:
             continue
         if not comun or not cientifico:

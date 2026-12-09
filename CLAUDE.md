@@ -57,7 +57,10 @@ terreno, sin señal, en celulares. Sigue la estructura de
 - El script se probó con Sheets/Drive simulados en Node; Apps Script no corre
   localmente. Las fórmulas (QUERY, ARRAYFORMULA) del Dashboard y de Metas no se
   pueden evaluar fuera de Google: revisarlas con cuidado y pedir una prueba real.
-- Hojas Metas y Dashboard (script v5): Metas se crea UNA vez desde
-  `METAS_INICIALES` (generado por `tools/generar_metas.py`) y después la edita el
-  equipo; nunca sobrescribirla. Dashboard se reconstruye solo si cambia
+- Hojas Metas y Dashboard (script v6): las metas vienen SOLO del documento
+  «proporción de plantas a kilos de semillas» (`datos/Metas_kilos_por_especie.xlsx`,
+  hoja Resumen); el equipo no las edita. `tools/generar_metas.py` las copia a
+  `METAS_INICIALES`; `actualizarMetas()` (menú) las recarga y re-agrega sin meta
+  las especies colectadas que no están. Nombres científicos corregidos en
+  `datos/correcciones_especies.json` (se aplica a app y metas: deben coincidir). Dashboard se reconstruye solo si cambia
   `DASHBOARD_VERSION`. Fórmulas con `setFormula` en inglés y con comas.

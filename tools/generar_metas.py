@@ -26,6 +26,7 @@ RAIZ = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 ORIGEN = os.path.join(RAIZ, 'datos', 'Metas_kilos_por_especie.xlsx')
 CATALOGO = os.path.join(RAIZ, 'js', 'catalogos-datos.js')
 SCRIPT = os.path.join(RAIZ, 'apps-script', 'Codigo.gs')
+CORRECCIONES = os.path.join(RAIZ, 'datos', 'correcciones_especies.json')
 
 
 def limpio(v):
@@ -35,14 +36,25 @@ def limpio(v):
 def main():
     wb = openpyxl.load_workbook(ORIGEN, data_only=True)
     hoja = next(ws for ws in wb.worksheets if ws.title.strip().lower() == 'resumen')
-    filas = []
+    corr = json.load(open(CORRECCIONES, encoding='utf-8'))
+    renombrar = corr.get('renombrar', {})
+    puntuales = {(c['nombre_comun'].lower(), c['de'].lower()): c['a'] for c in corr.get('metas', [])}
+    filas, corregidas = [], {}
     for r in hoja.iter_rows(min_row=2, values_only=True):
         comun, cientifico, kilos = (limpio(r[0]), limpio(r[1]), r[2])
         if not cientifico and not comun:
             continue
-        filas.append([cientifico, comun, round(float(kilos), 3) if isinstance(kilos, (int, float)) else ''])
+        nuevo = puntuales.get((comun.lower(), cientifico.lower()), renombrar.get(cientifico, cientifico))
+        fila = [nuevo, comun, round(float(kilos), 3) if isinstance(kilos, (int, float)) else '']
+        if nuevo != cientifico:
+            corregidas[id(fila)] = cientifico
+        filas.append(fila)
 
-    catalogo = {c.lower() for c in re.findall(r'\["([^"]+)", "[^"]+"\]', open(CATALOGO, encoding='utf-8').read())}
+    nombres_app = re.findall(r'\["([^"]+)", "[^"]+"\]', open(CATALOGO, encoding='utf-8').read())
+    catalogo = {c.lower(): c for c in nombres_app}
+    # Misma escritura que en la app (p. ej. "Vachellia Caven" -> "Vachellia caven").
+    for f in filas:
+        f[0] = catalogo.get(f[0].lower(), f[0])
     repetidos = Counter(f[0].lower() for f in filas)
     for f in filas:
         obs = []
@@ -54,6 +66,8 @@ def main():
             obs.append(f'Nombre científico repetido (también «{", ".join(otros)}»): revisar')
         elif clave not in catalogo:
             obs.append('No está en el catálogo de la app: no se puede registrar todavía')
+        if id(f) in corregidas:
+            obs.append(f'Nombre corregido (en la planilla original dice «{corregidas[id(f)]}»)')
         f.append('; '.join(obs))
 
     bloque = '// <METAS> (generado por tools/generar_metas.py desde datos/Metas_kilos_por_especie.xlsx)\n'

@@ -47,7 +47,7 @@ const CARPETA_BD_ID = '1oBUJN5G3MpZLwHg74JM0deOOyUY6w7hd';
 const CARPETA_FOTOS = 'Fotografías';
 
 const HOJA = 'Colectas';
-const VERSION_SCRIPT = 'v5';
+const VERSION_SCRIPT = 'v6';
 
 // Columnas de la hoja. Las 18 primeras son las de la ficha de colecta, en el
 // mismo orden que el Excel de la app (js/catalog.js → COLUMNAS). Las que siguen
@@ -286,11 +286,13 @@ function _guardarFoto(carpeta, dataUrl, nombre, anterior) {
 
 // ---------- Metas y dashboard ----------
 //
-// Hoja "Metas": una fila por especie con su meta en kilos (la planilla
-// "proporción de plantas a kilos de semillas" del vivero). Sus columnas A a D
-// las edita el equipo; de la E a la I se calculan solas con fórmulas a partir
-// de la hoja Colectas. Una especie que se colecta y no está en Metas se agrega
-// sola, sin meta.
+// Hoja "Metas": una fila por especie con su meta en kilos, tomada del
+// documento "proporción de plantas a kilos de semillas" (hoja Resumen). Las
+// metas NO se escriben a mano: si el documento cambia, se actualiza
+// datos/Metas_kilos_por_especie.xlsx, se corre tools/generar_metas.py, se pega
+// este script y se ejecuta actualizarMetas(). De la columna E a la I se
+// calculan solas con fórmulas a partir de la hoja Colectas. Una especie que se
+// colecta y no está en el documento se agrega sola, sin meta.
 //
 // Hoja "Dashboard": indicadores, tablas y gráficos con fórmulas vivas (QUERY):
 // se actualizan solos con cada colecta nueva, sin volver a correr nada. Solo se
@@ -298,7 +300,7 @@ function _guardarFoto(carpeta, dataUrl, nombre, anterior) {
 
 const HOJA_METAS = 'Metas';
 const HOJA_DASH = 'Dashboard';
-const DASHBOARD_VERSION = '1';
+const DASHBOARD_VERSION = '2';
 const COLUMNAS_METAS = ['Nombre científico', 'Nombre común', 'Meta (kg)', 'Origen de la meta',
   'Colectado (kg)', 'Avance', 'Falta (kg)', 'N° colectas', 'Estado', 'Observación'];
 const ORIGEN_PLANILLA = 'Planilla proporción de plantas a kilos de semillas';
@@ -308,9 +310,9 @@ const ORIGEN_AUTOMATICO = 'Agregada automáticamente desde una colecta (sin meta
 const METAS_INICIALES = [
   ["Lithraea caustica", "Litre", 43.402, ""],
   ["Schinus polygamus", "Huingan", 10.026, ""],
-  ["Prosopis chilensis", "Algarrobo", 11.462, ""],
+  ["Neltuma chilensis", "Algarrobo", 11.462, "Nombre corregido (en la planilla original dice «Prosopis chilensis»)"],
   ["Porlieria chilensis", "Guayacan", 38.95, ""],
-  ["Vachellia Caven", "Espino", 60.082, ""],
+  ["Vachellia caven", "Espino", 60.082, ""],
   ["Cryptocarya alba", "Peumo", 16.083, ""],
   ["Crinodendron patagua", "Patagua", 0.282, ""],
   ["Maytenus boaria", "Maiten", 1.226, ""],
@@ -325,7 +327,7 @@ const METAS_INICIALES = [
   ["Jubaea chilensis", "Palma Chilena", 17.231, ""],
   ["Kageneckia oblonga", "Bollen", 3.57, ""],
   ["Peumus boldus", "Boldo", 3.677, ""],
-  ["Caesalpinia spinosa", "Tara", 1.935, "Nombre científico repetido (también «Tebo»): revisar"],
+  ["Caesalpinia spinosa", "Tara", 1.935, ""],
   ["Cestrum parqui", "Palqui", 0.056, ""],
   ["Azara petiolaris", "Maquicillo", 0.024, ""],
   ["Guindilia trinervis", "Guindilla", 5.407, ""],
@@ -374,7 +376,7 @@ const METAS_INICIALES = [
   ["Muehlenbeckia hastulata", "Quisco", 0.48, "Nombre científico repetido (también «Quilo»): revisar"],
   ["Eriosyce confinis", "Quisquito", 0.141, ""],
   ["Baccharis linearis", "Romerillo", 0.08, ""],
-  ["Caesalpinia spinosa", "Tebo", 0.49, "Nombre científico repetido (también «Tara»): revisar"],
+  ["Retanilla trinervia", "Tebo", 0.49, "Nombre corregido (en la planilla original dice «Caesalpinia spinosa»)"],
   ["Monttea chilensis", "uvillo", 0.24, ""],
   ["Cercis siliquastrum", "Arbol de Judea", 0.139, "No está en el catálogo de la app: no se puede registrar todavía"],
   ["Ginkgo biloba", "Ginkgo", 11.085, "No está en el catálogo de la app: no se puede registrar todavía"],
@@ -388,6 +390,22 @@ function instalarDashboard() {
   _asegurarDashboard(true);
 }
 
+// Vuelve a cargar las metas desde METAS_INICIALES (el documento) y agrega, sin
+// meta, las especies ya colectadas que no están en él.
+function actualizarMetas() {
+  _hoja();
+  const sh = _hojaMetas();
+  const max = sh.getMaxRows();
+  sh.getRange(2, 1, max - 1, 4).clearContent();
+  sh.getRange(2, 10, max - 1, 1).clearContent();
+  _escribirMetasIniciales(sh);
+  if (!sh.getProtections(SpreadsheetApp.ProtectionType.SHEET).length) {
+    sh.protect().setDescription('Metas: vienen del documento, no se editan a mano').setWarningOnly(true);
+  }
+  _agregarEspeciesColectadas();
+  SpreadsheetApp.getActive().toast('Metas actualizadas desde el documento');
+}
+
 function reconstruirDashboard() {
   _asegurarDashboard(true);
   SpreadsheetApp.getActive().toast('Dashboard reconstruido');
@@ -397,6 +415,7 @@ function reconstruirDashboard() {
 function onOpen() {
   SpreadsheetApp.getUi().createMenu('Colecta de semillas')
     .addItem('Reconstruir dashboard', 'reconstruirDashboard')
+    .addItem('Actualizar metas desde el documento', 'actualizarMetas')
     .addToUi();
 }
 
@@ -417,11 +436,7 @@ function _hojaMetas() {
   sh.getRange(1, 1, 1, COLUMNAS_METAS.length).setValues([COLUMNAS_METAS])
     .setFontWeight('bold').setWrap(true).setVerticalAlignment('middle');
   sh.setFrozenRows(1);
-  const n = METAS_INICIALES.length;
-  sh.getRange(2, 1, n, 4).setValues(METAS_INICIALES.map(function (m) {
-    return [m[0], m[1], m[2], m[2] === '' ? ORIGEN_AUTOMATICO : ORIGEN_PLANILLA];
-  }));
-  sh.getRange(2, 10, n, 1).setValues(METAS_INICIALES.map(function (m) { return [m[3]]; }));
+  _escribirMetasIniciales(sh);
   const cien = 'Colectas!' + _L('nombre_cientifico') + '2:' + _L('nombre_cientifico');
   const gramos = 'Colectas!' + _L('cantidad_gramos') + '2:' + _L('cantidad_gramos');
   sh.getRange('E2').setFormula('=ARRAYFORMULA(IF(A2:A="",,SUMIF(' + cien + ',A2:A,' + gramos + ')/1000))');
@@ -435,8 +450,29 @@ function _hojaMetas() {
   sh.getRange('G2:G').setNumberFormat('0.00');
   sh.getRange('F2:F').setNumberFormat('0%');
   sh.getRange('E1:I1').setBackground('#eef3e6').setNote('Columnas calculadas: no escribir aquí.');
+  sh.getRange('A1').setNote('Las metas vienen del documento "proporción de plantas a kilos de semillas". ' +
+    'No se editan aquí: si el documento cambia, se actualiza desde el menú Colecta de semillas → Actualizar metas.');
+  // Aviso (no bloqueo) para quien intente escribir a mano.
+  sh.protect().setDescription('Metas: vienen del documento, no se editan a mano').setWarningOnly(true);
   sh.setColumnWidth(1, 200); sh.setColumnWidth(2, 170); sh.setColumnWidth(4, 260); sh.setColumnWidth(9, 170); sh.setColumnWidth(10, 360);
   return sh;
+}
+
+function _escribirMetasIniciales(sh) {
+  const n = METAS_INICIALES.length;
+  sh.getRange(2, 1, n, 4).setValues(METAS_INICIALES.map(function (m) {
+    return [m[0], m[1], m[2], m[2] === '' ? ORIGEN_AUTOMATICO : ORIGEN_PLANILLA];
+  }));
+  sh.getRange(2, 10, n, 1).setValues(METAS_INICIALES.map(function (m) { return [m[3]]; }));
+}
+
+// Especies que ya están en la hoja Colectas y no en Metas: se agregan sin meta.
+function _agregarEspeciesColectadas() {
+  const col = _hoja();
+  const n = col.getLastRow();
+  if (n < 2) return;
+  const ic = COLUMNAS.findIndex(function (c) { return c[1] === 'nombre_cientifico'; }) + 1;
+  col.getRange(2, ic, n - 1, 2).getValues().forEach(function (f) { _agregarEspecieAMetas(f[0], f[1]); });
 }
 
 // Agrega la especie a Metas, sin meta, si todavía no está (sin distinguir
@@ -511,7 +547,7 @@ function _construirDashboard(ss, sh) {
       '=IFERROR(QUERY(Colectas!A2:' + Q + ',"select ' + _L('region') + ', ' + _L('provincia') + ', ' + _L('comuna') + ', count(' + F + '), sum(' + Q + ')/1000 where ' + F + ' <> \'\' group by ' + _L('region') + ', ' + _L('provincia') + ', ' + _L('comuna') + ' order by count(' + F + ') desc label ' + _L('region') + ' \'Región\', ' + _L('provincia') + ' \'Provincia\', ' + _L('comuna') + ' \'Comuna\', count(' + F + ') \'Colectas\', sum(' + Q + ')/1000 \'Kilos\'",0),' + nada + ')'],
     ['P28', 'Zonas: colectas por cuenca',
       '=IFERROR(QUERY(Colectas!A2:' + Q + ',"select ' + _L('cuenca') + ', count(' + F + '), sum(' + Q + ')/1000 where ' + F + ' <> \'\' group by ' + _L('cuenca') + ' order by count(' + F + ') desc label ' + _L('cuenca') + ' \'Cuenca\', count(' + F + ') \'Colectas\', sum(' + Q + ')/1000 \'Kilos\'",0),' + nada + ')'],
-    ['T28', 'Avance de metas por especie (la meta se edita en la hoja Metas)',
+    ['T28', 'Avance de metas por especie (metas según el documento de proporción de plantas a kilos)',
       '=IFERROR(QUERY(Metas!A2:J,"select A, B, C, E, F, G, I where A <> \'\' order by E desc, C desc label A \'Nombre científico\', B \'Nombre común\', C \'Meta (kg)\', E \'Colectado (kg)\', F \'Avance\', G \'Falta (kg)\', I \'Estado\'",0),' + nada + ')'],
   ];
   tablas.forEach(function (t) {

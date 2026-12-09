@@ -65,7 +65,9 @@ terreno, sin señal, en celulares. Sigue la estructura de
 - Hojas Metas y Dashboard (script v6): las metas vienen SOLO del documento
   «proporción de plantas a kilos de semillas» (`datos/Metas_kilos_por_especie.xlsx`,
   hoja Resumen); el equipo no las edita. `tools/generar_metas.py` las copia a
-  `METAS_INICIALES`; `actualizarMetas()` (menú) las recarga y re-agrega sin meta
-  las especies colectadas que no están. Nombres científicos corregidos en
+  `METAS_INICIALES` + `METAS_VERSION` (huella); el script las recarga solo en la
+  siguiente sincronización si la huella cambió (`_metasAlDia`), o con
+  `actualizarMetas()` (menú). Re-agrega sin meta las especies colectadas que no
+  están. Columnas nuevas de la hoja Colectas: SIEMPRE al final de `COLUMNAS`. Nombres científicos corregidos en
   `datos/correcciones_especies.json` (se aplica a app y metas: deben coincidir). Dashboard se reconstruye solo si cambia
   `DASHBOARD_VERSION`. Fórmulas con `setFormula` en inglés y con comas.

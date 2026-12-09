@@ -36,7 +36,10 @@ Celular ──▶ Apps Script (Web App /exec) ──▶ BD_Colectasemillas, hoja
   un enlace al archivo.
 - **Hoja "Colectas":** tiene las 18 columnas de la ficha y, al final, columnas
   de control: huso, latitud/longitud, precisión GPS, hora de la foto, fecha de
-  registro y de sincronización, versión de la app e ID de la colecta.
+  registro y de sincronización, versión de la app, ID de la colecta y **origen de
+  la ubicación** ("mapa", "mapa (a N m del límite)" o "manual"; vacío en las
+  colectas anteriores a la v11). Las columnas nuevas se agregan siempre al final,
+  para no mover las que ya tienen datos.
 - **Pestaña Sincronizar:** muestra la versión de la app, cuántas colectas están
   pendientes o sincronizadas, el botón para sincronizar y las descargas:
   - **Planilla completa (Google Sheets):** descarga en Excel todas las colectas
@@ -78,9 +81,11 @@ con cada sincronización sin correr nada.
   "proporción de plantas a kilos de semillas" (hoja *Resumen*, copiado en
   `datos/Metas_kilos_por_especie.xlsx`). **Las metas no se escriben a mano**: el
   equipo solo registra los gramos colectados. Si el documento cambia, se
-  reemplaza en `datos/`, se corre `python3 tools/generar_metas.py`, se pega el
-  script y se usa el menú **Colecta de semillas → Actualizar metas desde el
-  documento**. Columnas E a I (colectado, avance, falta, n° de colectas, estado)
+  reemplaza en `datos/`, se corre `python3 tools/generar_metas.py` y se pega y
+  publica el script: **la hoja Metas se recarga sola** en la siguiente
+  sincronización (el script compara una "huella" de las metas, `METAS_VERSION`).
+  El menú **Colecta de semillas → Actualizar metas desde el documento** sigue
+  disponible para hacerlo de inmediato. Columnas E a I (colectado, avance, falta, n° de colectas, estado)
   son fórmulas. Si llega una colecta de una especie que no está en el documento,
   se agrega sola **sin meta**. La columna Observación marca los casos a revisar.
 - **Correcciones de nombres:** `datos/correcciones_especies.json` corrige nombres

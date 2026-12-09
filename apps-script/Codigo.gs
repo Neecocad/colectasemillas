@@ -47,7 +47,7 @@ const CARPETA_BD_ID = '1oBUJN5G3MpZLwHg74JM0deOOyUY6w7hd';
 const CARPETA_FOTOS = 'Fotografías';
 
 const HOJA = 'Colectas';
-const VERSION_SCRIPT = 'v7';
+const VERSION_SCRIPT = 'v8';
 
 // Columnas de la hoja. Las 18 primeras son las de la ficha de colecta, en el
 // mismo orden que el Excel de la app (js/catalog.js → COLUMNAS). Las que siguen
@@ -82,9 +82,11 @@ const COLUMNAS = [
   ['Sincronizada', '_sincronizada'],
   ['Versión app', '_version_app'],
   ['ID colecta', 'record_id'],
+  // Agregada después: va al final para no mover las columnas que ya tienen datos.
+  ['Origen de la ubicación', 'ubicacion_origen'],
 ];
 const COL_FOTO = COLUMNAS.findIndex(function (c) { return c[1] === 'foto_nombre'; }) + 1;
-const COL_ID = COLUMNAS.length; // "ID colecta" va al final
+const COL_ID = COLUMNAS.findIndex(function (c) { return c[1] === 'record_id'; }) + 1;
 const COLUMNAS_TEXTO = ['fecha', 'foto_tomada', 'fecha_creacion', '_sincronizada', 'record_id'];
 
 function doPost(e) {
@@ -110,6 +112,7 @@ function doPost(e) {
     // Metas y dashboard son accesorios: si fallan, la colecta YA quedó escrita y
     // el envío no se da por fallido (si no, el celular la reenviaría sin motivo).
     try {
+      _metasAlDia();
       _agregarEspecieAMetas(c.nombre_cientifico, c.nombre_comun);
       _asegurarDashboard(false);
     } catch (err) {
@@ -162,6 +165,14 @@ function _hoja() {
       .setWrap(true)
       .setVerticalAlignment('middle');
     sh.setFrozenRows(1);
+  } else {
+    // Hoja ya existente: si se agregó una columna nueva al final, se le pone su título.
+    const titulos = sh.getRange(1, 1, 1, COLUMNAS.length).getValues()[0];
+    COLUMNAS.forEach(function (c, i) {
+      if (!String(titulos[i] || '').trim()) {
+        sh.getRange(1, i + 1).setValue(c[0]).setFontWeight('bold').setWrap(true).setVerticalAlignment('middle');
+      }
+    });
   }
   return sh;
 }
@@ -381,18 +392,35 @@ const METAS_INICIALES = [
   ["Cercis siliquastrum", "Arbol de Judea", 0.139, ""],
   ["Ginkgo biloba", "Ginkgo", 11.085, ""],
 ];
+const METAS_VERSION = '0e440ac86f';
 // </METAS>
 
 // Ejecutar a mano desde el editor (o el menú) para crear Metas y Dashboard ya.
 function instalarDashboard() {
   _hoja();
   _hojaMetas();
+  _metasAlDia();
   _asegurarDashboard(true);
 }
 
 // Vuelve a cargar las metas desde METAS_INICIALES (el documento) y agrega, sin
 // meta, las especies ya colectadas que no están en él.
 function actualizarMetas() {
+  _recargarMetas();
+  SpreadsheetApp.getActive().toast('Metas actualizadas desde el documento');
+}
+
+// Recarga las metas solo si cambiaron desde la última carga (METAS_VERSION la
+// calcula tools/generar_metas.py a partir de su contenido). Se llama en cada
+// sincronización: así, al pegar un script con metas nuevas, la hoja Metas se
+// actualiza sola, sin depender de ejecutar nada a mano.
+function _metasAlDia() {
+  const props = PropertiesService.getScriptProperties();
+  if (props.getProperty('metas_version') === METAS_VERSION) return;
+  _recargarMetas();
+}
+
+function _recargarMetas() {
   _hoja();
   const sh = _hojaMetas();
   const max = sh.getMaxRows();
@@ -403,7 +431,7 @@ function actualizarMetas() {
     sh.protect().setDescription('Metas: vienen del documento, no se editan a mano').setWarningOnly(true);
   }
   _agregarEspeciesColectadas();
-  SpreadsheetApp.getActive().toast('Metas actualizadas desde el documento');
+  PropertiesService.getScriptProperties().setProperty('metas_version', METAS_VERSION);
 }
 
 function reconstruirDashboard() {

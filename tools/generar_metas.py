@@ -15,6 +15,7 @@ Marca en la columna de observación los casos a revisar: nombres científicos
 repetidos, "sin identificar", y especies que no están en el catálogo de la app
 (no se pueden elegir al registrar una colecta).
 """
+import hashlib
 import json
 import os
 import re
@@ -73,7 +74,10 @@ def main():
     bloque = '// <METAS> (generado por tools/generar_metas.py desde datos/Metas_kilos_por_especie.xlsx)\n'
     bloque += 'const METAS_INICIALES = [\n'
     bloque += ''.join('  ' + json.dumps(f, ensure_ascii=False) + ',\n' for f in filas)
-    bloque += '];\n// </METAS>'
+    bloque += '];\n'
+    # Huella del contenido: si cambia, el script recarga la hoja Metas solo.
+    huella = hashlib.sha1(json.dumps(filas, ensure_ascii=False).encode('utf-8')).hexdigest()[:10]
+    bloque += f"const METAS_VERSION = '{huella}';\n// </METAS>"
 
     script = open(SCRIPT, encoding='utf-8').read()
     nuevo, n = re.subn(r'// <METAS>.*?// </METAS>', lambda _: bloque, script, flags=re.S)

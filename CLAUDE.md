@@ -55,4 +55,9 @@ terreno, sin señal, en celulares. Sigue la estructura de
   Google y publicar una **nueva versión** de la implementación existente
   (nunca una implementación nueva: cambia la URL). Recordarlo siempre.
 - El script se probó con Sheets/Drive simulados en Node; Apps Script no corre
-  localmente.
+  localmente. Las fórmulas (QUERY, ARRAYFORMULA) del Dashboard y de Metas no se
+  pueden evaluar fuera de Google: revisarlas con cuidado y pedir una prueba real.
+- Hojas Metas y Dashboard (script v5): Metas se crea UNA vez desde
+  `METAS_INICIALES` (generado por `tools/generar_metas.py`) y después la edita el
+  equipo; nunca sobrescribirla. Dashboard se reconstruye solo si cambia
+  `DASHBOARD_VERSION`. Fórmulas con `setFormula` en inglés y con comas.

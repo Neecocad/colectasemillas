@@ -6,6 +6,9 @@
  *      faena y recolector:  BD_Colecta de semillas / Fotografías / AAAAMMDD_Faena_Recolector /
  *   2. escribe (o actualiza) una fila por colecta en la hoja "Colectas" de la
  *      planilla BD_Colectasemillas.
+ *   3. mantiene las hojas "Metas" (kilos a colectar por especie) y "Dashboard"
+ *      (días de colecta, zonas y avance de las metas), que se calculan solas
+ *      con fórmulas a partir de la hoja Colectas.
  *
  * La app envía UNA colecta por llamada ("por partes"): así cada llamada es
  * corta y nunca choca con el límite de tiempo de Apps Script, aunque haya
@@ -28,6 +31,8 @@
  *      - Ejecutar como: Yo
  *      - Quién tiene acceso: Cualquier persona
  * 3. Copia la URL .../exec y pégala en la app (Sincronizar → Configuración).
+ *    Para crear de inmediato las hojas Metas y Dashboard (sin esperar una
+ *    sincronización), elige la función instalarDashboard arriba y presiona Ejecutar.
  * 4. Para actualizar este archivo más adelante NO crees otra implementación:
  *    Implementar → Administrar implementaciones → editar (lápiz) →
  *    Versión: Nueva versión → Implementar. Así la URL no cambia.
@@ -42,7 +47,7 @@ const CARPETA_BD_ID = '1oBUJN5G3MpZLwHg74JM0deOOyUY6w7hd';
 const CARPETA_FOTOS = 'Fotografías';
 
 const HOJA = 'Colectas';
-const VERSION_SCRIPT = 'v4';
+const VERSION_SCRIPT = 'v5';
 
 // Columnas de la hoja. Las 18 primeras son las de la ficha de colecta, en el
 // mismo orden que el Excel de la app (js/catalog.js → COLUMNAS). Las que siguen
@@ -102,6 +107,14 @@ function doPost(e) {
     const fila = _escribirFila(sh, filaExistente, c, payload.version_app, foto.url);
     const r = { status: 'ok', fila: fila, foto_url: foto.url, carpeta: carpeta.getName(), version_script: VERSION_SCRIPT };
     if (foto.aviso) r.aviso = foto.aviso;
+    // Metas y dashboard son accesorios: si fallan, la colecta YA quedó escrita y
+    // el envío no se da por fallido (si no, el celular la reenviaría sin motivo).
+    try {
+      _agregarEspecieAMetas(c.nombre_cientifico, c.nombre_comun);
+      _asegurarDashboard(false);
+    } catch (err) {
+      r.dashboard_error = String(err && err.message ? err.message : err);
+    }
     return _json(r);
   } catch (err) {
     return _json({ status: 'error', mensaje: String(err && err.message ? err.message : err) });
@@ -269,6 +282,262 @@ function _guardarFoto(carpeta, dataUrl, nombre, anterior) {
     }
   }
   return { url: url };
+}
+
+// ---------- Metas y dashboard ----------
+//
+// Hoja "Metas": una fila por especie con su meta en kilos (la planilla
+// "proporción de plantas a kilos de semillas" del vivero). Sus columnas A a D
+// las edita el equipo; de la E a la I se calculan solas con fórmulas a partir
+// de la hoja Colectas. Una especie que se colecta y no está en Metas se agrega
+// sola, sin meta.
+//
+// Hoja "Dashboard": indicadores, tablas y gráficos con fórmulas vivas (QUERY):
+// se actualizan solos con cada colecta nueva, sin volver a correr nada. Solo se
+// reconstruye si cambia DASHBOARD_VERSION o desde el menú "Colecta de semillas".
+
+const HOJA_METAS = 'Metas';
+const HOJA_DASH = 'Dashboard';
+const DASHBOARD_VERSION = '1';
+const COLUMNAS_METAS = ['Nombre científico', 'Nombre común', 'Meta (kg)', 'Origen de la meta',
+  'Colectado (kg)', 'Avance', 'Falta (kg)', 'N° colectas', 'Estado', 'Observación'];
+const ORIGEN_PLANILLA = 'Planilla proporción de plantas a kilos de semillas';
+const ORIGEN_AUTOMATICO = 'Agregada automáticamente desde una colecta (sin meta)';
+
+// <METAS> (generado por tools/generar_metas.py desde datos/Metas_kilos_por_especie.xlsx)
+const METAS_INICIALES = [
+  ["Lithraea caustica", "Litre", 43.402, ""],
+  ["Schinus polygamus", "Huingan", 10.026, ""],
+  ["Prosopis chilensis", "Algarrobo", 11.462, ""],
+  ["Porlieria chilensis", "Guayacan", 38.95, ""],
+  ["Vachellia Caven", "Espino", 60.082, ""],
+  ["Cryptocarya alba", "Peumo", 16.083, ""],
+  ["Crinodendron patagua", "Patagua", 0.282, ""],
+  ["Maytenus boaria", "Maiten", 1.226, ""],
+  ["Sophora macrocarpa", "mayo", 4.457, ""],
+  ["Schinus latifolius", "Molle", 0.81, ""],
+  ["Melia azedarach", "Melia", 2.667, "No está en el catálogo de la app: no se puede registrar todavía"],
+  ["Beilschmiedia miersii", "Belloto del norte", 32.0, ""],
+  ["Beilschmiedia berteroana", "Belloto del sur", 32.0, ""],
+  ["Persea lingue", "Lingue", 8.972, ""],
+  ["Aristotelia chilensis", "Maqui", 0.114, ""],
+  ["Luma apiculata", "Arrayan", 0.25, ""],
+  ["Jubaea chilensis", "Palma Chilena", 17.231, ""],
+  ["Kageneckia oblonga", "Bollen", 3.57, ""],
+  ["Peumus boldus", "Boldo", 3.677, ""],
+  ["Caesalpinia spinosa", "Tara", 1.935, "Nombre científico repetido (también «Tebo»): revisar"],
+  ["Cestrum parqui", "Palqui", 0.056, ""],
+  ["Azara petiolaris", "Maquicillo", 0.024, ""],
+  ["Guindilia trinervis", "Guindilla", 5.407, ""],
+  ["Colliguaja odorifera", "Colliguay", 2.351, ""],
+  ["Austrocedrus chilensis", "Cipres de la cordillera", 0.069, ""],
+  ["Drimys winteri", "Canelo", 0.264, ""],
+  ["Llagunoa glandulosa", "Atutemo", 1.55, ""],
+  ["Azara serrata", "Corcolen/lilen", 0.045, ""],
+  ["Araucaria araucana", "Araucaria", 8.166, ""],
+  ["Nothofagus macrocarpa", "Roble de Santiago, roble blanco, roble, hualle, pellín,hualo", 0.253, ""],
+  ["Muehlenbeckia hastulata", "Quilo", 0.125, "Nombre científico repetido (también «Quisco»): revisar"],
+  ["Senna candolleana", "Quebracho", 2.372, ""],
+  ["Puya chilensis", "Puya", 0.045, ""],
+  ["Sophora cassioides", "Pelu", 0.537, ""],
+  ["Acer palmatum", "Acer Japónico", 0.18, "No está en el catálogo de la app: no se puede registrar todavía"],
+  ["sin identificar", "Adesmia", 0.098, "Sin nombre científico: no se puede cruzar con las colectas"],
+  ["Balsamocarpon brevifolium", "Algorrobilla", 0.774, ""],
+  ["Aphyllocladus denticulatus", "Aphyllocladus denticulatus", 0.607, ""],
+  ["sin identificar", "Asiento de suegra", 0.265, "Sin nombre científico: no se puede cruzar con las colectas"],
+  ["Avellanita bustillosii", "Avellanita", 2.4, ""],
+  ["Gevuina avellana", "Avellano", 7.577, ""],
+  ["Brachychiton populneus", "Braquiquito", 0.625, "No está en el catálogo de la app: no se puede registrar todavía"],
+  ["Cordia decandra", "Carbonillo", 5.627, ""],
+  ["Geoffroea decorticans", "Chañar", 5.81, ""],
+  ["Baccharis paniculata", "Chilca", 1.099, ""],
+  ["Crataegus monogyna", "Crateus", 0.457, "No está en el catálogo de la app: no se puede registrar todavía"],
+  ["Abatia parviflora", "Duraznillo", 2.715, "No está en el catálogo de la app: no se puede registrar todavía"],
+  ["Quercus alba", "Encino", 5.333, "No está en el catálogo de la app: no se puede registrar todavía"],
+  ["Kageneckia angustifolia", "Frangel", 0.026, ""],
+  ["Gleditsia triacanthos", "Gleditsia", 0.966, "No está en el catálogo de la app: no se puede registrar todavía"],
+  ["Proustia cuneifolia", "Huañil", 0.609, ""],
+  ["Jacaranda mimosifolia", "Jacaranda", 0.232, "No está en el catálogo de la app: no se puede registrar todavía"],
+  ["Liquidambar styraciflua", "Liquidambar", 1.165, "No está en el catálogo de la app: no se puede registrar todavía"],
+  ["Myrcianthes coquimbensis", "Lucumillo", 6.17, ""],
+  ["Flourensia thurifera", "Maravilla de Campo", 0.135, ""],
+  ["Podanthus mitiqui", "Mitique", 0.191, ""],
+  ["Schinus montanus", "Muchi", 0.222, "No está en el catálogo de la app: no se puede registrar todavía"],
+  ["Citronella mucronata", "Naranjillo", 6.887, ""],
+  ["Solanum crispum", "Natre", 0.318, ""],
+  ["Escallonia rubra", "Ñipa", 0.15, ""],
+  ["Carica chilensis", "palo gordo", 2.4, "No está en el catálogo de la app: no se puede registrar todavía"],
+  ["Cistanthe longiscapa", "Pata de Guanaco", 0.032, ""],
+  ["Pintoa chilensis", "Pintoa Chilensis", 0.279, ""],
+  ["Platanus orientalis", "Platano Oriental", 1.008, "No está en el catálogo de la app: no se puede registrar todavía"],
+  ["Quillaja saponaria", "Quillay", 3.85, ""],
+  ["Muehlenbeckia hastulata", "Quisco", 0.48, "Nombre científico repetido (también «Quilo»): revisar"],
+  ["Eriosyce confinis", "Quisquito", 0.141, ""],
+  ["Baccharis linearis", "Romerillo", 0.08, ""],
+  ["Caesalpinia spinosa", "Tebo", 0.49, "Nombre científico repetido (también «Tara»): revisar"],
+  ["Monttea chilensis", "uvillo", 0.24, ""],
+  ["Cercis siliquastrum", "Arbol de Judea", 0.139, "No está en el catálogo de la app: no se puede registrar todavía"],
+  ["Ginkgo biloba", "Ginkgo", 11.085, "No está en el catálogo de la app: no se puede registrar todavía"],
+];
+// </METAS>
+
+// Ejecutar a mano desde el editor (o el menú) para crear Metas y Dashboard ya.
+function instalarDashboard() {
+  _hoja();
+  _hojaMetas();
+  _asegurarDashboard(true);
+}
+
+function reconstruirDashboard() {
+  _asegurarDashboard(true);
+  SpreadsheetApp.getActive().toast('Dashboard reconstruido');
+}
+
+// Menú en la planilla (solo funciona si el script está pegado dentro de ella).
+function onOpen() {
+  SpreadsheetApp.getUi().createMenu('Colecta de semillas')
+    .addItem('Reconstruir dashboard', 'reconstruirDashboard')
+    .addToUi();
+}
+
+// Letra de columna de un campo de la hoja Colectas (calculada desde COLUMNAS,
+// así las fórmulas siguen apuntando bien si cambia el orden de las columnas).
+function _L(campo) {
+  let n = COLUMNAS.findIndex(function (c) { return c[1] === campo; }) + 1;
+  let s = '';
+  while (n > 0) { const m = (n - 1) % 26; s = String.fromCharCode(65 + m) + s; n = Math.floor((n - 1) / 26); }
+  return s;
+}
+
+function _hojaMetas() {
+  const ss = SpreadsheetApp.openById(SPREADSHEET_ID);
+  let sh = ss.getSheetByName(HOJA_METAS);
+  if (sh) return sh;
+  sh = ss.insertSheet(HOJA_METAS);
+  sh.getRange(1, 1, 1, COLUMNAS_METAS.length).setValues([COLUMNAS_METAS])
+    .setFontWeight('bold').setWrap(true).setVerticalAlignment('middle');
+  sh.setFrozenRows(1);
+  const n = METAS_INICIALES.length;
+  sh.getRange(2, 1, n, 4).setValues(METAS_INICIALES.map(function (m) {
+    return [m[0], m[1], m[2], m[2] === '' ? ORIGEN_AUTOMATICO : ORIGEN_PLANILLA];
+  }));
+  sh.getRange(2, 10, n, 1).setValues(METAS_INICIALES.map(function (m) { return [m[3]]; }));
+  const cien = 'Colectas!' + _L('nombre_cientifico') + '2:' + _L('nombre_cientifico');
+  const gramos = 'Colectas!' + _L('cantidad_gramos') + '2:' + _L('cantidad_gramos');
+  sh.getRange('E2').setFormula('=ARRAYFORMULA(IF(A2:A="",,SUMIF(' + cien + ',A2:A,' + gramos + ')/1000))');
+  sh.getRange('F2').setFormula('=ARRAYFORMULA(IF((A2:A="")+(C2:C=""),,IFERROR(E2:E/C2:C,)))');
+  sh.getRange('G2').setFormula('=ARRAYFORMULA(IF((A2:A="")+(C2:C=""),,IF(C2:C>E2:E,C2:C-E2:E,0)))');
+  sh.getRange('H2').setFormula('=ARRAYFORMULA(IF(A2:A="",,COUNTIF(' + cien + ',A2:A)))');
+  sh.getRange('I2').setFormula('=ARRAYFORMULA(IF(A2:A="",,IF(C2:C="",IF(H2:H>0,"Sin meta (con colectas)","Sin meta"),' +
+    'IF(E2:E>=C2:C,"Meta cumplida",IF(E2:E>0,"En curso","Sin colectas")))))');
+  sh.getRange('C2:C').setNumberFormat('0.00');
+  sh.getRange('E2:E').setNumberFormat('0.00');
+  sh.getRange('G2:G').setNumberFormat('0.00');
+  sh.getRange('F2:F').setNumberFormat('0%');
+  sh.getRange('E1:I1').setBackground('#eef3e6').setNote('Columnas calculadas: no escribir aquí.');
+  sh.setColumnWidth(1, 200); sh.setColumnWidth(2, 170); sh.setColumnWidth(4, 260); sh.setColumnWidth(9, 170); sh.setColumnWidth(10, 360);
+  return sh;
+}
+
+// Agrega la especie a Metas, sin meta, si todavía no está (sin distinguir
+// mayúsculas ni espacios de más).
+function _agregarEspecieAMetas(cientifico, comun) {
+  const nombre = String(cientifico || '').replace(/\s+/g, ' ').trim();
+  if (!nombre) return;
+  const sh = _hojaMetas();
+  const valores = sh.getRange('A2:A').getValues();
+  let ultima = 1;
+  for (let i = 0; i < valores.length; i++) {
+    const v = String(valores[i][0]).replace(/\s+/g, ' ').trim();
+    if (!v) continue;
+    ultima = i + 2;
+    if (v.toLowerCase() === nombre.toLowerCase()) return;
+  }
+  sh.getRange(ultima + 1, 1, 1, 4).setValues([[nombre, comun || '', '', ORIGEN_AUTOMATICO]]);
+}
+
+function _asegurarDashboard(forzar) {
+  const ss = SpreadsheetApp.openById(SPREADSHEET_ID);
+  const props = PropertiesService.getScriptProperties();
+  const existe = ss.getSheetByName(HOJA_DASH);
+  if (existe && !forzar && props.getProperty('dashboard_version') === DASHBOARD_VERSION) return;
+  _hoja();
+  _hojaMetas();
+  _construirDashboard(ss, existe || ss.insertSheet(HOJA_DASH, 0));
+  props.setProperty('dashboard_version', DASHBOARD_VERSION);
+}
+
+function _construirDashboard(ss, sh) {
+  sh.clear();
+  sh.getCharts().forEach(function (g) { sh.removeChart(g); });
+  const col = function (campo) { return 'Colectas!' + _L(campo) + '2:' + _L(campo); };
+  const fecha = col('fecha'), reco = col('recolector'), faena = col('faena'), cien = col('nombre_cientifico');
+  const comuna = col('comuna'), gramos = col('cantidad_gramos'), id = col('record_id'), sinc = col('_sincronizada');
+  const F = _L('fecha'), Q = _L('cantidad_gramos');
+  const nada = '"Sin datos todavía"';
+
+  sh.getRange('A1').setValue('Dashboard · Colecta de semillas · Vivero Guayacanes').setFontSize(16).setFontWeight('bold');
+  sh.getRange('A2').setFormula('="Se actualiza solo con cada sincronización. Última: "&IFERROR(INDEX(SORT(FILTER(' + sinc + ',' + sinc + '<>""),1,FALSE),1),"—")');
+  sh.getRange('A2').setFontColor('#5f6b5a');
+
+  // Indicadores
+  const kpis = [
+    ['Colectas', '=COUNTA(' + id + ')', '0'],
+    ['Kilos colectados', '=SUM(' + gramos + ')/1000', '0.00'],
+    ['Días de colecta', '=COUNTUNIQUE(' + fecha + ')', '0'],
+    ['Jornadas persona-día', '=IFERROR(ROWS(UNIQUE(FILTER(' + fecha + '&"|"&' + reco + ',' + fecha + '<>""))),0)', '0'],
+    ['Especies colectadas', '=COUNTUNIQUE(' + cien + ')', '0'],
+    ['Comunas', '=COUNTUNIQUE(' + comuna + ')', '0'],
+    ['Meta total (kg)', '=SUM(Metas!C2:C)', '0.00'],
+    ['Avance de las metas', '=IFERROR(ARRAYFORMULA(SUMPRODUCT(IF(Metas!C2:C="",0,IF(Metas!E2:E>Metas!C2:C,Metas!C2:C,Metas!E2:E))))/SUM(Metas!C2:C),0)', '0%'],
+  ];
+  kpis.forEach(function (k, i) {
+    sh.getRange(4, i + 1).setValue(k[0]).setFontColor('#5f6b5a').setWrap(true);
+    sh.getRange(5, i + 1).setFormula(k[1]).setNumberFormat(k[2]).setFontSize(18).setFontWeight('bold').setFontColor('#2f4f1b');
+  });
+  sh.getRange('A6').setValue('Avance de las metas: kilos colectados de especies con meta (sin pasar de la meta de cada una) sobre la meta total.')
+    .setFontColor('#5f6b5a').setFontStyle('italic');
+
+  // Tablas (fila 28 en adelante, cada una en sus propias columnas para que al
+  // crecer hacia abajo no se tapen entre sí).
+  const tablas = [
+    ['A28', 'Días de colecta por mes',
+      '=IFERROR(ARRAYFORMULA(QUERY(UNIQUE({LEFT(' + fecha + ',7),' + fecha + '}),"select Col1, count(Col2) where Col1 <> \'\' group by Col1 order by Col1 label Col1 \'Mes\', count(Col2) \'Días de colecta\'",0)),' + nada + ')'],
+    ['D28', 'Días por recolector',
+      '=IFERROR(QUERY(UNIQUE({' + reco + ',' + fecha + '}),"select Col1, count(Col2) where Col1 <> \'\' group by Col1 order by count(Col2) desc label Col1 \'Recolector\', count(Col2) \'Días\'",0),' + nada + ')'],
+    ['G28', 'Días por faena',
+      '=IFERROR(QUERY(UNIQUE({' + faena + ',' + fecha + '}),"select Col1, count(Col2) where Col1 <> \'\' group by Col1 order by count(Col2) desc label Col1 \'Faena\', count(Col2) \'Días\'",0),' + nada + ')'],
+    ['J28', 'Zonas: colectas por comuna',
+      '=IFERROR(QUERY(Colectas!A2:' + Q + ',"select ' + _L('region') + ', ' + _L('provincia') + ', ' + _L('comuna') + ', count(' + F + '), sum(' + Q + ')/1000 where ' + F + ' <> \'\' group by ' + _L('region') + ', ' + _L('provincia') + ', ' + _L('comuna') + ' order by count(' + F + ') desc label ' + _L('region') + ' \'Región\', ' + _L('provincia') + ' \'Provincia\', ' + _L('comuna') + ' \'Comuna\', count(' + F + ') \'Colectas\', sum(' + Q + ')/1000 \'Kilos\'",0),' + nada + ')'],
+    ['P28', 'Zonas: colectas por cuenca',
+      '=IFERROR(QUERY(Colectas!A2:' + Q + ',"select ' + _L('cuenca') + ', count(' + F + '), sum(' + Q + ')/1000 where ' + F + ' <> \'\' group by ' + _L('cuenca') + ' order by count(' + F + ') desc label ' + _L('cuenca') + ' \'Cuenca\', count(' + F + ') \'Colectas\', sum(' + Q + ')/1000 \'Kilos\'",0),' + nada + ')'],
+    ['T28', 'Avance de metas por especie (la meta se edita en la hoja Metas)',
+      '=IFERROR(QUERY(Metas!A2:J,"select A, B, C, E, F, G, I where A <> \'\' order by E desc, C desc label A \'Nombre científico\', B \'Nombre común\', C \'Meta (kg)\', E \'Colectado (kg)\', F \'Avance\', G \'Falta (kg)\', I \'Estado\'",0),' + nada + ')'],
+  ];
+  tablas.forEach(function (t) {
+    const celda = sh.getRange(t[0]);
+    celda.setValue(t[1]).setFontWeight('bold').setFontColor('#2f4f1b');
+    celda.offset(1, 0).setFormula(t[2]);
+  });
+  sh.getRange('29:29').setFontWeight('bold').setBackground('#eef3e6');
+  ['N', 'R', 'V', 'W', 'Y'].forEach(function (c) { sh.getRange(c + '30:' + c).setNumberFormat('0.00'); });
+  sh.getRange('X30:X').setNumberFormat('0%');
+  sh.setColumnWidth(4, 220); sh.setColumnWidth(7, 160); sh.setColumnWidth(12, 150); sh.setColumnWidth(16, 300); sh.setColumnWidth(20, 190); sh.setColumnWidth(26, 170);
+
+  // Gráficos (filas 7 a 26).
+  sh.insertChart(sh.newChart().setChartType(Charts.ChartType.COLUMN)
+    .addRange(sh.getRange('A29:B60')).setNumHeaders(1)
+    .setOption('title', 'Días de colecta por mes').setOption('legend', { position: 'none' })
+    .setOption('colors', ['#4d7a2a']).setOption('width', 520).setOption('height', 360)
+    .setPosition(8, 1, 0, 0).build());
+  const colectas = ss.getSheetByName(HOJA);
+  sh.insertChart(sh.newChart().setChartType(Charts.ChartType.SCATTER)
+    .addRange(colectas.getRange(_L('utm_este') + '1:' + _L('utm_norte'))).setNumHeaders(1)
+    .setOption('title', 'Dónde se colecta (UTM 19S: Este y Norte, en metros)')
+    .setOption('legend', { position: 'none' }).setOption('colors', ['#2f4f1b']).setOption('pointSize', 6)
+    .setOption('hAxis', { title: 'Este (m)', format: '#' }).setOption('vAxis', { title: 'Norte (m)', format: '#' })
+    .setOption('width', 520).setOption('height', 360)
+    .setPosition(8, 7, 0, 0).build());
 }
 
 // ---------- Utilidades ----------

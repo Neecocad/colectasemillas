@@ -66,7 +66,34 @@ Celular ──▶ Apps Script (Web App /exec) ──▶ BD_Colectasemillas, hoja
 - **Las correcciones se hacen en la app, no en la planilla.** Lo que se cambie
   directo en Google Sheets se pierde si esa colecta se vuelve a enviar desde el
   celular.
-- **Eliminar en el celular** no borra nada en la planilla ni en Drive. El botón
+- **Eliminar en el celular** no borra nada en la planilla ni en Drive.
+
+## Metas y dashboard (en la misma planilla)
+
+El script crea y mantiene dos hojas más en **BD_Colectasemillas**. Las dos se
+calculan solas con fórmulas a partir de la hoja Colectas, así que se actualizan
+con cada sincronización sin correr nada.
+
+- **Metas:** una fila por especie con su meta en kilos. Se carga la primera vez
+  desde `datos/Metas_kilos_por_especie.xlsx` (hoja *Resumen*, "proporción de
+  plantas a kilos de semillas") y desde ahí **se edita directo en la hoja**.
+  Columnas A a D (especie, nombre común, meta, origen): las escribe el equipo.
+  Columnas E a I (colectado, avance, falta, n° de colectas, estado): son
+  fórmulas, no se escriben. Si llega una colecta de una especie que no está, se
+  agrega sola **sin meta** ("Sin meta (con colectas)"). La columna Observación
+  marca los casos a revisar de la planilla original.
+- **Dashboard:** indicadores (colectas, kilos, días de colecta, jornadas
+  persona-día, especies, comunas, meta total y avance de las metas), dos
+  gráficos (días por mes y un mapa de puntos con las coordenadas UTM) y tablas
+  de días por mes, por recolector y por faena, colectas y kilos por comuna y por
+  cuenca, y el avance de cada especie contra su meta.
+- Se crean en la primera sincronización con el script v5, o de inmediato
+  ejecutando la función `instalarDashboard` desde el editor de Apps Script. El
+  menú **Colecta de semillas → Reconstruir dashboard** de la planilla lo vuelve
+  a armar si alguien lo desordena (la hoja Metas nunca se toca).
+- Por qué en la planilla y no en una web aparte: los datos ya están ahí, con
+  los permisos de la unidad compartida. Una página web pública tendría que
+  exponer la planilla, y una privada necesitaría un inicio de sesión propio. El botón
   **↻** de una colecta sincronizada la marca para enviarla de nuevo, por ejemplo
   si alguien borró su fila por error en la planilla.
 
@@ -177,6 +204,7 @@ icons/                    · logo Vivero Guayacanes e íconos
 datos/                    · planillas fuente de las listas
 tools/generar_catalogos.py · regenera js/catalogos-datos.js desde datos/
 tools/generar_recolectores.py · regenera js/recolectores-datos.js desde la nómina
+tools/generar_metas.py    · copia las metas de datos/ al script (solo para crear la hoja Metas)
 ```
 
 ## Cambiar las listas

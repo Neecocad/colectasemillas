@@ -48,6 +48,10 @@ terreno, sin señal, en celulares. Sigue la estructura de
 - `js/catalogos-datos.js` es generado: se cambia la planilla en `datos/` y se
   corre `tools/generar_catalogos.py`, nunca se edita a mano.
 
+## Para crear otra app a partir de esta
+
+- Seguir `docs/PATRONES.md`: qué se copia tal cual, qué se adapta y las reglas aprendidas.
+
 ## Al trabajar aquí
 
 - Verificar en Chromium con Playwright (geolocalización simulada + foto de prueba).

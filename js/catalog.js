@@ -19,7 +19,6 @@ export const RECOLECTORES = [...NOMINA, OPCION_OTRO];
 // Faena: "Otro" se escribe a mano y se guarda en mayúsculas.
 export const FAENAS = ['Santiago Solar', 'Vivero', 'Canalistas', 'Palqui', OPCION_OTRO];
 
-export const HABITOS = ['Arbol', 'Arbusto', 'Cactus', 'Hierba', 'Trepadora'];
 export const ESTADOS_IDENTIFICACION = ['Especie confirmada', 'Especie pendiente', 'Especie no identificada'];
 export const MOMENTOS_COLECTA = ['Temprano', 'Óptimo', 'Tardío'];
 export const ORIGENES_SEMILLA = ['Planta', 'Suelo', 'Ambas'];
@@ -32,7 +31,6 @@ export const COLUMNAS = [
   ['Faena (en caso que corresponda)', 'faena'],
   ['Nombre científico', 'nombre_cientifico'],
   ['Nombre común', 'nombre_comun'],
-  ['Hábito de crecimiento', 'habito'],
   ['Estado identificación', 'estado_identificacion'],
   ['Momento de colecta', 'momento_colecta'],
   ['Adjuntar una fotografía de individuo georeferenciada', 'foto_nombre'],

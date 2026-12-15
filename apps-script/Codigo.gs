@@ -59,6 +59,8 @@ const COLUMNAS = [
   ['Faena (en caso que corresponda)', 'faena'],
   ['Nombre científico', 'nombre_cientifico'],
   ['Nombre común', 'nombre_comun'],
+  // Ya no se pregunta en la app (v12), pero la columna se mantiene: quitarla
+  // correría todas las demás y desordenaría los datos ya guardados.
   ['Hábito de crecimiento', 'habito'],
   ['Estado identificación', 'estado_identificacion'],
   ['Momento de colecta', 'momento_colecta'],

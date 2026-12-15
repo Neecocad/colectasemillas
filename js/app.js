@@ -8,11 +8,11 @@ import * as GEO from './cuencas.js';
 import * as XP from './export.js';
 import * as SYNC from './sync.js';
 import {
-  PROYECTO, OPCION_OTRO, RECOLECTORES, FAENAS, HABITOS, ESTADOS_IDENTIFICACION,
+  PROYECTO, OPCION_OTRO, RECOLECTORES, FAENAS, ESTADOS_IDENTIFICACION,
   MOMENTOS_COLECTA, ORIGENES_SEMILLA, ESPECIES, CUENCAS, TERRITORIO,
 } from './catalog.js';
 
-const VERSION = 'v11';
+const VERSION = 'v12';
 
 const $ = (id) => document.getElementById(id);
 const form = $('form-colecta');
@@ -426,7 +426,7 @@ function validar() {
   const marcar = (el, motivo) => { el.classList.add('invalido'); faltan.push({ el, nombre: el.dataset.nombre, motivo }); };
   form.querySelectorAll('.invalido').forEach((el) => el.classList.remove('invalido'));
 
-  const requeridos = ['fecha', 'recolector', 'faena', 'nombre_cientifico', 'nombre_comun', 'habito',
+  const requeridos = ['fecha', 'recolector', 'faena', 'nombre_cientifico', 'nombre_comun',
     'estado_identificacion', 'momento_colecta', 'cuenca', 'region', 'provincia', 'comuna',
     'utm_este', 'utm_norte', 'semillas_de', 'cantidad_gramos']; // Comentarios es opcional
   // Los combobox ya vacían lo que no es de la lista, así que basta con revisar vacíos.
@@ -494,7 +494,9 @@ async function guardar(e) {
     faena: valorOtro(campo('faena').value, 'faena_otro', true),
     nombre_cientifico: cbCientifico.valor,
     nombre_comun: cbComun.valor,
-    habito: campo('habito').value,
+    // "Hábito de crecimiento" se sacó del formulario (v12). Una colecta antigua
+    // que se corrige conserva el valor que tenía, para no borrarlo en la planilla.
+    habito: editando ? (editando.habito || '') : '',
     estado_identificacion: campo('estado_identificacion').value,
     momento_colecta: campo('momento_colecta').value,
     cuenca: valorOtro(cbCuenca.valor, 'cuenca_otro'),
@@ -584,7 +586,6 @@ async function editar(reg) {
   fijarConOtro(reg.faena, FAENAS, (v) => { campo('faena').value = v; }, 'faena_otro', toggleFaenaOtro);
   cbCientifico.fijar(reg.nombre_cientifico);
   cbComun.fijar(reg.nombre_comun);
-  campo('habito').value = reg.habito;
   campo('estado_identificacion').value = reg.estado_identificacion;
   campo('momento_colecta').value = reg.momento_colecta;
   fijarConOtro(reg.cuenca, CUENCAS, (v) => cbCuenca.fijar(v), 'cuenca_otro', toggleCuencaOtro);
@@ -852,7 +853,6 @@ async function exportar(fn) {
 
 function init() {
   llenarSelect(campo('faena'), FAENAS);
-  llenarSelect(campo('habito'), HABITOS);
   llenarSelect(campo('estado_identificacion'), ESTADOS_IDENTIFICACION);
   llenarSelect(campo('momento_colecta'), MOMENTOS_COLECTA);
   llenarSelect(campo('semillas_de'), ORIGENES_SEMILLA);

@@ -18,6 +18,9 @@ terreno, sin señal, en celulares. Sigue la estructura de
 ## Reglas que no se deben romper
 
 - **Todos los campos son obligatorios salvo Comentarios**: no se guarda nada incompleto.
+- «Hábito de crecimiento» se sacó del formulario (v12), pero su columna SIGUE en la
+  hoja Colectas (no se borran columnas: correría las demás). Al corregir una colecta
+  antigua se conserva su valor.
 - Los "Otro" de recolector y faena se guardan en **mayúsculas**.
 - La nómina de Biocys **nunca** se sube al repo (datos personales): solo los
   nombres, vía `tools/generar_recolectores.py`.

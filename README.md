@@ -117,7 +117,7 @@ con cada sincronización sin correr nada.
 | 3 | Faena (en caso que corresponda) | Santiago Solar / Vivero / Canalistas / Palqui / Otro (texto, **solo mayúsculas**) |
 | 4 | Nombre científico | Lista con búsqueda (407 especies). Al elegirlo, completa el nombre común |
 | 5 | Nombre común | Lista con búsqueda. Al elegirlo, completa el científico (ver abajo) |
-| 6 | Hábito de crecimiento | Arbol / Arbusto / Cactus / Hierba / Trepadora |
+| 6 | Hábito de crecimiento | **Se sacó del formulario (v12).** La columna sigue en la planilla de Google, vacía en las colectas nuevas, para no mover las demás. No viene en el Excel que descarga la app |
 | 7 | Estado identificación | Especie confirmada / pendiente / no identificada |
 | 8 | Momento de colecta | Temprano / Óptimo / Tardío |
 | 9 | Fotografía del individuo | Cámara o galería; se etiqueta sola. En la planilla va el nombre del archivo |

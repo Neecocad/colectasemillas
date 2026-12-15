@@ -58,8 +58,10 @@ terreno, sin señal, en celulares. Sigue la estructura de
 ## Al trabajar aquí
 
 - Verificar en Chromium con Playwright (geolocalización simulada + foto de prueba).
-- Al cambiar cualquier archivo cacheado, subir `CACHE` en `sw.js` y `VERSION` en
-  `js/app.js`.
+- Al cambiar cualquier archivo cacheado, subir `CACHE` en `sw.js`, `VERSION` en
+  `js/app.js` y el `?v=` de `app.js` y `styles.css` en `index.html` (los tres con el
+  mismo número). El `?v=` evita que, durante una actualización, la pantalla nueva
+  se mezcle con código antiguo guardado en el celular (pasó en la v12).
 - Sincronización: `js/sync.js` envía **una colecta por llamada** (con foto) a
   `apps-script/Codigo.gs`; upsert por "ID colecta", foto idempotente por nombre,
   fotos en `BD_Colecta de semillas/Fotografías/AAAAMMDD_Faena_Recolector` (fecha de colecta + faena + recolector).

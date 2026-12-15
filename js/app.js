@@ -12,7 +12,7 @@ import {
   MOMENTOS_COLECTA, ORIGENES_SEMILLA, ESPECIES, CUENCAS, TERRITORIO,
 } from './catalog.js';
 
-const VERSION = 'v12';
+const VERSION = 'v13';
 
 const $ = (id) => document.getElementById(id);
 const form = $('form-colecta');
@@ -29,6 +29,7 @@ function toast(msg, ms = 2800) {
 }
 
 function llenarSelect(sel, opciones) {
+  if (!sel) return; // campo que ya no existe en esta versión de la pantalla
   sel.innerHTML = '<option value="">— Selecciona —</option>' +
     opciones.map((o) => `<option>${o}</option>`).join('');
 }

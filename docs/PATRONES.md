@@ -95,8 +95,13 @@ Léela junto con el `CLAUDE.md` y el `README.md` de este repositorio.
 ## Publicar y actualizar
 
 - App en **GitHub Pages** (HTTPS: obligatorio para GPS, cámara e instalación).
-- Cada cambio en archivos de la app: subir `CACHE` en `sw.js` y `VERSION` en
-  `js/app.js`; en el celular, abrir con internet hasta ver la versión nueva.
+- Cada cambio en archivos de la app: subir `CACHE` en `sw.js`, `VERSION` en
+  `js/app.js` y el `?v=` de `app.js` y `styles.css` en `index.html`; en el
+  celular, abrir con internet hasta ver la versión nueva.
+- El service worker pide los archivos con `cache: 'no-cache'` y la pantalla
+  carga `app.js?v=N`: así una actualización nunca mezcla pantalla nueva con
+  código antiguo (en la v12 eso dejó listas vacías). El código que llena la
+  pantalla debe tolerar un campo que ya no exista.
 - Cambiar `Codigo.gs` en el repositorio **no basta**: pegarlo en el editor de
   Apps Script y publicar **Nueva versión** de la implementación existente
   (nunca «Nueva implementación»: cambia la URL `/exec`). Al usuario le gusta

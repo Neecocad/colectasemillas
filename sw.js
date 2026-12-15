@@ -1,6 +1,6 @@
 // Service Worker — guarda una copia de la app en el celular para que funcione sin señal.
 // Al cambiar cualquier archivo de la lista, subir CACHE (y VERSION en js/app.js).
-const CACHE = 'colecta-semillas-v12';
+const CACHE = 'colecta-semillas-v13';
 const ASSETS = [
   './',
   './index.html',
@@ -38,12 +38,16 @@ self.addEventListener('activate', (e) => {
 
 // Red primero: con internet baja la última versión y refresca la copia guardada;
 // sin señal (terreno) usa lo último guardado.
+// `cache: 'no-cache'` obliga a preguntarle al servidor si el archivo cambió, en
+// vez de usar la copia temporal del navegador (GitHub Pages la guarda hasta 10
+// minutos). Sin esto, tras una actualización podía mezclarse la pantalla nueva
+// con el código anterior y quedar listas sin llenar (pasó con la v12).
 self.addEventListener('fetch', (e) => {
   if (e.request.method !== 'GET') return;
   if (!e.request.url.startsWith(self.location.origin)) return;
 
   e.respondWith(
-    fetch(e.request)
+    fetch(e.request, { cache: 'no-cache' })
       .then((resp) => {
         if (resp && resp.ok) {
           const copy = resp.clone();
@@ -51,6 +55,6 @@ self.addEventListener('fetch', (e) => {
         }
         return resp;
       })
-      .catch(() => caches.match(e.request).then((cached) => cached || caches.match('./index.html')))
+      .catch(() => caches.match(e.request, { ignoreSearch: true }).then((cached) => cached || caches.match('./index.html')))
   );
 });

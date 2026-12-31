@@ -8,7 +8,7 @@
   <link rel="manifest" href="manifest.webmanifest" />
   <link rel="icon" href="icons/icon-192.png" />
   <link rel="apple-touch-icon" href="icons/icon-192.png" />
-  <link rel="stylesheet" href="css/styles.css?v=13" />
+  <link rel="stylesheet" href="css/styles.css?v=14" />
 </head>
 <body>
   <header class="app-header">
@@ -126,6 +126,7 @@
 
           <label for="f-cantidad">Cantidad colectada (gramos)</label>
           <input type="number" id="f-cantidad" data-f="cantidad_gramos" data-nombre="Cantidad colectada (gramos)" min="0" step="any" inputmode="decimal" />
+          <p class="hint" id="hint-cantidad">En <strong>gramos</strong>: 1 kg = 1.000 g. Si la pesa marca 0,125 kg, escribe 125.</p>
 
           <label for="f-comentarios">Comentarios <span class="opcional">(opcional)</span></label>
           <textarea id="f-comentarios" data-f="comentarios" data-nombre="Comentarios" rows="3"></textarea>
@@ -182,7 +183,7 @@
 
   <div id="toast" class="toast"></div>
 
-  <script type="module" src="js/app.js?v=13"></script>
+  <script type="module" src="js/app.js?v=14"></script>
   <script>
     if ('serviceWorker' in navigator) {
       window.addEventListener('load', () => navigator.serviceWorker.register('sw.js'));

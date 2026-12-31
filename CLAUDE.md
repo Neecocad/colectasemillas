@@ -18,6 +18,8 @@ terreno, sin señal, en celulares. Sigue la estructura de
 ## Reglas que no se deben romper
 
 - **Todos los campos son obligatorios salvo Comentarios**: no se guarda nada incompleto.
+- La cantidad va en **gramos**. Bajo 10 g la app pide confirmar (en dic. 2026 se anotaron
+  kilos, 0,125, y el dashboard mostró 0,00 kg).
 - «Hábito de crecimiento» se sacó del formulario (v12), pero su columna SIGUE en la
   hoja Colectas (no se borran columnas: correría las demás). Al corregir una colecta
   antigua se conserva su valor.

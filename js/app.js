@@ -12,7 +12,7 @@ import {
   MOMENTOS_COLECTA, ORIGENES_SEMILLA, ESPECIES, CUENCAS, TERRITORIO,
 } from './catalog.js';
 
-const VERSION = 'v13';
+const VERSION = 'v14';
 
 const $ = (id) => document.getElementById(id);
 const form = $('form-colecta');
@@ -475,6 +475,14 @@ async function guardar(e) {
   if (faltan.length) {
     faltan[0].el.scrollIntoView({ behavior: 'smooth', block: 'center' });
     toast(`Faltan ${faltan.length} dato(s) por completar`);
+    return;
+  }
+  // Freno a un error real: en diciembre 2026 se anotaron kilos (0,125) en este
+  // campo de gramos y el dashboard mostró 0,00 kg. Menos de 10 g es raro.
+  const gramos = Number(campo('cantidad_gramos').value);
+  if (gramos < 10 && !confirm(`Anotaste ${String(gramos).replace('.', ',')} gramos (${String(gramos / 1000).replace('.', ',')} kg).\n\n` +
+      `¿Es correcto? Si la pesa marcaba kilos, toca Cancelar y escribe ${String(Math.round(gramos * 1000 * 1000) / 1000).replace('.', ',')}.`)) {
+    campo('cantidad_gramos').focus();
     return;
   }
   // La etiqueta se dibuja de nuevo con los datos definitivos (cuenca, provincia,
